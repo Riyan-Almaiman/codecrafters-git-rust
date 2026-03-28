@@ -6,18 +6,20 @@ mod init;
 mod cat_file;
 
 #[derive( Debug,Subcommand)]
-pub enum Command {
+pub enum RepositoryCommand {
     Init,
     CatFile {
-        hash: Option<String>
+        hash: Option<String>,
+        #[arg(short = 'p')]
+        print: bool
     }
 }
 
-impl Command {
+impl RepositoryCommand {
     pub fn run(&self, mut repo: &mut Repository) -> Result<()>{
         match self {
-            Command::Init => Init.run(&mut repo),
-            Command::CatFile { hash } => {
+            RepositoryCommand::Init => Init.run(&mut repo),
+            RepositoryCommand::CatFile { hash, print } => {
                     if hash.is_none() {
                         bail!("No hash given");
                     }

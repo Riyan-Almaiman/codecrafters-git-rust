@@ -2,13 +2,13 @@ use std::fs;
 
 use clap::Parser;
 
-use crate::commands::Command;
+use crate::commands::RepositoryCommand;
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
 pub struct Cli {
     #[command(subcommand)]
-    pub command: Command,
+    pub command: RepositoryCommand,
 }
 
 impl Cli {
