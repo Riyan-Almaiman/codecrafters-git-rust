@@ -18,7 +18,7 @@ impl SourceFile {
         let mut file = File::open(path)?;
         let mut contents = Vec::new();
         file.read_to_end(&mut contents)?;
-        let size = file.metadata()?.file_size();
+        let size = file.metadata()?.len();
         Ok(Self { contents, size })
     }
 }
