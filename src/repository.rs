@@ -58,9 +58,9 @@ impl Repository {
                 break;
             }
         }
-        zlib.read_to_string(&mut contents);
-
-        Ok(contents)
+        zlib.read_to_string(&mut contents)?;
+        
+        Ok(contents.trim().to_owned())
     }
 
     pub fn get_object_path_from_hash(&mut self, hash: &str) -> Result<PathBuf> {
