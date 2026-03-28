@@ -14,9 +14,9 @@ use crate::{cli::Cli, repository::Repository, utils};
 pub struct CatFile;
 
 impl CatFile {
-    pub fn cat_file(repo: &mut Repository, hash: &str) -> Result<String> {
+    pub fn cat_file(repo: &mut Repository, hash: &str) -> Result<()> {
         let contents = repo.read_object_from_hash(hash)?;
-
-        Ok(contents)
+        print!("{}", contents);
+        Ok(())
     }
 }

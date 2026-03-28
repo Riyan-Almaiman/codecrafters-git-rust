@@ -24,9 +24,9 @@ impl RepositoryCommand {
                         bail!("No hash given");
                     }
                    
-                 let file_contents =    CatFile::cat_file(repo, &hash.clone().unwrap())?;
+                CatFile::cat_file(repo, &hash.clone().unwrap())?;
 
-                 Ok(println!("{}", file_contents))
+                 Ok(())
             }
         }
     }
