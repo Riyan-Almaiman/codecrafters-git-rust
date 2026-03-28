@@ -15,7 +15,7 @@ pub struct CatFile;
 
 impl CatFile {
     pub fn cat_file(repo: &mut Repository, hash: &str) -> Result<String> {
-        let contents = repo.read_object_from_hash(hash);
+        let contents = repo.read_object_from_hash(hash)?;
 
         Ok(contents)
     }
