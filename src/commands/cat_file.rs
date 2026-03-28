@@ -1,10 +1,12 @@
 use std::{
     env,
     fs::{self, File},
-    io::Read,
+    io::{BufReader, Read},
 };
 
 use anyhow::{Result, bail};
+use bytes::buf;
+use flate2::bufread::ZlibDecoder;
 
 use crate::{cli::Cli, repository::Repository};
 #[derive(Debug)]
@@ -20,12 +22,14 @@ impl CatFile {
         if !object_path.exists() {
             bail!("Object not found");
         }
-        let mut contents = String::new();
-        let file = File::open(object_path);
-        if let Ok(mut file) = file {
-            file.read_to_string(&mut contents)?;
-        }
+        let mut buffer = String::new();
+                let  file = File::open(object_path)?;
 
-        Ok(contents)
+        let reader = BufReader::new(file);
+        
+        let mut zlib = ZlibDecoder::new(reader);
+        zlib.read_to_string(&mut buffer)?;
+
+        Ok(buffer)
     }
 }

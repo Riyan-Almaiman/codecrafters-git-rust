@@ -16,7 +16,7 @@ fn main() -> Result<()> {
     let cli = Cli::new();
     let mut  repo =  Repository::init();
     let command = cli.command;
-    command.run(&mut repo);
+    command.run(&mut repo)?;
 
     
     Ok(())
