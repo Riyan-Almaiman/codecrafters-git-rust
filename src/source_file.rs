@@ -1,4 +1,3 @@
-use std::os::windows::fs::MetadataExt;
 use std::{env, path::PathBuf};
 use std::{
     fs::File,
