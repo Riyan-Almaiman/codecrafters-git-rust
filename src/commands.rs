@@ -1,10 +1,10 @@
 use anyhow::{Result, bail};
 use clap::Subcommand;
 
-use crate::{cli::Cli, commands::{cat_file::CatFile, init::Init}, repository::Repository};
+use crate::{cli::Cli, commands::{cat_file::CatFile, hash_object::HashObject, init::Init}, repository::Repository};
 mod init;
 mod cat_file;
-
+mod hash_object;
 #[derive( Debug,Subcommand)]
 pub enum RepositoryCommand {
     Init,
@@ -12,13 +12,20 @@ pub enum RepositoryCommand {
         hash: Option<String>,
         #[arg(short = 'p')]
         print: bool
+    },
+    HashObject {
+           file_path: Option<String>,
+        #[arg(short = 'w')]
+        write: bool
     }
 }
 
 impl RepositoryCommand {
     pub fn run(&self, mut repo: &mut Repository) -> Result<()>{
         match self {
-            RepositoryCommand::Init => Init.run(&mut repo),
+            RepositoryCommand::Init => {
+                Init.run(&mut repo);
+            },
             RepositoryCommand::CatFile { hash, print } => {
                     if hash.is_none() {
                         bail!("No hash given");
@@ -26,8 +33,13 @@ impl RepositoryCommand {
                    
                 CatFile::cat_file(repo, &hash.clone().unwrap())?;
 
-                 Ok(())
-            }
+            },
+            RepositoryCommand::HashObject { file_path, write } => {
+                 HashObject::hash_object(repo, &file_path.clone().unwrap())?;
+            } 
         }
+    
+      Ok(())
+
     }
 }

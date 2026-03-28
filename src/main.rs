@@ -9,7 +9,7 @@ mod repository;
 use crate::cli::Cli;
 use crate::repository::Repository;
 mod commands;
-mod utils;
+mod source_file;
 fn main() -> Result<()> {
     // You can use print statements as follows for debugging, they'll be visible when running tests.
     eprintln!("Logs from your program will appear here!");

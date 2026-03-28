@@ -1,14 +1,8 @@
-use std::{
-    env,
-    fs::{self, File},
-    io::{BufReader, Read},
-};
+
 
 use anyhow::{Result, bail};
-use bytes::buf;
-use flate2::bufread::ZlibDecoder;
 
-use crate::{cli::Cli, repository::Repository, utils};
+use crate::{ repository::Repository};
 #[derive(Debug)]
 
 pub struct CatFile;
