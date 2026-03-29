@@ -79,7 +79,10 @@ impl ObjectFile {
                      });
                      scratch.clear();
                 }
+                else {
                 scratch.push(**byte);
+
+                }
         }
 
         Ok(entries)

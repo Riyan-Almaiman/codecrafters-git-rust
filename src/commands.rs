@@ -30,7 +30,7 @@ impl RepositoryCommand {
     pub fn run(&self, mut repo: &mut Repository) -> Result<()>{
         match self {
             RepositoryCommand::Init => {
-                Init.run(&mut repo);
+                Init.run(&mut repo)?;
             },
             RepositoryCommand::CatFile { hash, print } => {
                     if hash.is_none() {
