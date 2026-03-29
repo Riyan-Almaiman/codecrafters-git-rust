@@ -1,10 +1,11 @@
 use anyhow::{Result, bail};
 use clap::Subcommand;
 
-use crate::{cli::Cli, commands::{cat_file::CatFile, hash_object::HashObject, init::Init}, repository::Repository};
+use crate::{cli::Cli, commands::{cat_file::CatFile, hash_object::HashObject, init::Init, ls_tree::LsTree}, repository::Repository};
 mod init;
 mod cat_file;
 mod hash_object;
+mod ls_tree;
 #[derive( Debug,Subcommand)]
 pub enum RepositoryCommand {
     Init,
@@ -17,6 +18,11 @@ pub enum RepositoryCommand {
            file_path: Option<String>,
         #[arg(short = 'w')]
         write: bool
+    },
+    LsTree {
+         hash: Option<String>,
+        #[arg(long = "name-only")]
+         name_only: bool
     }
 }
 
@@ -37,6 +43,9 @@ impl RepositoryCommand {
             RepositoryCommand::HashObject { file_path, write } => {
                  HashObject::hash_object(repo, &file_path.clone().unwrap())?;
             } 
+            RepositoryCommand::LsTree { hash, name_only } => {
+                LsTree::print_tree(repo, &hash.clone().unwrap())?;
+            }
         }
     
       Ok(())

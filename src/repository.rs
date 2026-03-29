@@ -9,12 +9,10 @@ use anyhow::{Result, bail};
 use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
 use sha1::{Digest, Sha1};
 
-use crate::source_file::SourceFile;
+use crate::{blob_object::ObjectFile, utils};
 
-pub struct BlobObject {
-    contents: String,
-    size: u64,
-}
+
+
 pub struct Repository {
     pub directory: PathBuf,
     pub objects_path: PathBuf,
@@ -51,8 +49,10 @@ impl Repository {
     }
 
     pub fn read_object_from_hash(&mut self, hash: &str) -> Result<String> {
-        let object_path = self.get_object_from_hash(hash)?;
-
+        let object_path = self.parse_hash_path(hash)?;
+        if !object_path.exists() {
+            bail!("Object not found");
+        }
         let mut contents = String::new();
         let file = File::open(object_path)?;
         let mut zlib: ZlibDecoder<File> = ZlibDecoder::new(file);
@@ -71,33 +71,22 @@ impl Repository {
         Ok(contents.trim().to_owned())
     }
 
-    pub fn get_object_from_hash(&mut self, hash: &str) -> Result<PathBuf> {
-      
-        let object_path = self.get_hash_path(hash)?;
-        if !object_path.exists() {
-            bail!("Object not found");
-        }
-        Ok(object_path)
-    }
-    pub fn get_hash_path(&self, hash: &str) -> Result<PathBuf> {
-          if !self.is_initialized {
+
+    pub fn parse_hash_path(&self, hash: &str) -> Result<PathBuf> {
+         if !self.is_initialized {
             bail!("No repo found")
         }
         Ok(self.objects_path.join(&hash[0..2]).join(&hash[2..]))
     }
 
-    pub fn create_blob(&self, source_file: &SourceFile) -> Result<String> {
-        let prefix = b"blob ";
-        let size: String = source_file.size.to_string();
-        let null_byte = "\0".as_bytes();
-        let blob = [prefix, size.as_bytes(), null_byte, &source_file.contents].concat();
+    pub fn write_blob(&self, file_contents: &[u8], size: u64) -> Result<String> {
+        let blob = ObjectFile::format_blob(file_contents, size);
         let hash: String = self.hash(&blob);
-        let hash_path = self.get_hash_path(&hash)?;
-        let path = Path::new(&hash_path);
-        if let Some(parent) = path.parent() {
+        let hash_path = self.parse_hash_path(&hash)?;
+        if let Some(parent) = hash_path.parent() {
             fs::create_dir_all(parent)?;
         }
-        self.write_compressed_file(path, &blob)?;
+        utils::write_compressed_file(&hash_path, &blob)?;
 
         Ok(hash)
     }
@@ -105,13 +94,5 @@ impl Repository {
         hex::encode(Sha1::digest(contents))
     }
 
-    pub fn write_compressed_file(&self, path: &Path, contents: &[u8]) -> Result<()> {
-
-        let file = BufWriter::new(File::create(path)?);
-        let mut zlib = ZlibEncoder::new(file, Compression::default());
-        zlib.write_all(contents)?;
-        zlib.finish()?;
-
-        Ok(())
-    }
+  
 }
