@@ -77,6 +77,7 @@ impl Repository {
                 });
             }
         }
+        tree.sort_by(|a, b| a.name.cmp(&b.name));
         let object_contents = ObjectFile::entries_to_bytes(&tree)?;
         let hash = self.write_object("tree", &object_contents)?;
         Ok(hash)
