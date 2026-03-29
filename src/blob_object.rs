@@ -97,18 +97,7 @@ impl ObjectFile {
 
         Ok(entries)
     }
-    pub fn format_tree(contents: &[u8]) -> Vec<u8> {
-        let prefix = b"tree ";
-        let null_byte: &[u8] = "\0".as_bytes();
-        let blob = [
-            prefix,
-            contents.len().to_string().as_bytes(),
-            null_byte,
-            &contents,
-        ]
-        .concat();
-        blob
-    }
+
 }
 
 pub enum EntryMode {

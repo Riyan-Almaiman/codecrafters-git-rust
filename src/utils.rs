@@ -24,10 +24,3 @@ pub fn read_decompressed_file(path: &PathBuf) -> Result<Vec<u8>> {
 
     Ok(contents)
 }
-
-fn is_hidden(entry: &DirEntry) -> bool {
-    entry.file_name()
-         .to_str()
-         .map(|s| s.starts_with("."))
-         .unwrap_or(false)
-}
