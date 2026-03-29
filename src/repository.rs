@@ -61,23 +61,27 @@ impl Repository {
         let entries = fs::read_dir(&dir_path)?;
         for entry in entries {
             let entry = entry?;
+            let name = entry.file_name().to_str().unwrap().to_string();
+            if name.starts_with('.'){
+                continue;
+            }
             if entry.path().is_file() {
                 let file_contents: Vec<u8> = fs::read(entry.path())?;
 
                 tree.push(TreeEntry {
                     hash: self.write_object("blob", &file_contents)?,
-                    name: entry.file_name().to_str().unwrap().to_string(),
+                    name,
                     mode: EntryMode::get_mode_from_entry(entry)?,
                 });
             } else if entry.path().is_dir() {
                 tree.push(TreeEntry {
                     hash: self.write_tree(entry.path())?,
-                    name: entry.file_name().to_str().unwrap().to_string(),
+                    name,
                     mode: EntryMode::get_mode_from_entry(entry)?,
                 });
             }
         }
-        tree.sort_by(|a, b| a.name.cmp(&b.name));
+        tree.sort_by(|a: &TreeEntry, b| a.name.cmp(&b.name));
         let object_contents = ObjectFile::entries_to_bytes(&tree)?;
         let hash = self.write_object("tree", &object_contents)?;
         Ok(hash)
