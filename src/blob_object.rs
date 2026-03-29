@@ -1,3 +1,4 @@
+use core::hash;
 use std::fs;
 use std::io::{BufWriter, Write};
 use std::path::Path;
@@ -28,9 +29,10 @@ impl ObjectFile {
     pub fn read_object(hash: &str, contents: &[u8]) -> Result<ObjectFile> {
         let null_pos = contents.iter().position(|&b| b == b'\0').unwrap();
 
-        let (object_type, size) = str::from_utf8(&contents[..null_pos])?.split_once(' ').unwrap();
-        let data = &contents[null_pos+1..];
-
+        let (object_type, size) = str::from_utf8(&contents[..null_pos])?
+            .split_once(' ')
+            .unwrap();
+        let data = &contents[null_pos + 1..];
 
         let object = match object_type {
             "tree " => Self::Tree {
@@ -52,23 +54,21 @@ impl ObjectFile {
         if contents.is_empty() {
             bail!("empty tree object")
         }
-        let mut scratch: Vec<u8> = Vec::new();
-        let mut bytes = contents.iter().peekable();
-        while let Some(byte) = bytes.next() {
-            if *byte == b'\0' && bytes.peek().is_some() {
-                let hash_bytes: Vec<_> = bytes.by_ref().take(20).copied().collect();
-                let hash = hex::encode(hash_bytes);
-                 let (mode,name) = str::from_utf8(&scratch)?.split_once(' ').unwrap();
-
-                entries.push(TreeEntry {
-                    hash: hash,
-                    mode: EntryMode::get_mode(mode)?,
-                    name: name.to_string(),
-                });
-                scratch.clear();
-            } else {
-                scratch.push(*byte);
-            }
+        let mut i = 0;
+        while i < contents.len() {
+            let null_pos = contents[i..].iter().position(|&b| b == b'\0').unwrap() + i;
+            let (mode, name) = str::from_utf8(&contents[i..null_pos])?
+                .split_once(' ')
+                .unwrap();
+            let hash_start = null_pos + 1;
+            let hash_end = hash_start + 20;
+            let hash_hex = hex::encode(&contents[hash_start..hash_end]);
+            entries.push(TreeEntry {
+                mode: EntryMode::get_mode(mode)?,
+                name: name.to_string(),
+                hash: hash_hex,
+            });
+            i = hash_end
         }
 
         Ok(entries)
