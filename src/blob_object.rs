@@ -35,11 +35,11 @@ impl ObjectFile {
         let data = &contents[null_pos + 1..];
 
         let object = match object_type {
-            "tree " => Self::Tree {
+            "tree" => Self::Tree {
                 hash: hash.to_string(),
                 entries: Self::parse_tree(data)?,
             },
-            "blob " => Self::Blob {
+            "blob" => Self::Blob {
                 hash: hash.to_string(),
                 contents: str::from_utf8(data)?.to_string(),
             },
