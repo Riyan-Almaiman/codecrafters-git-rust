@@ -57,7 +57,7 @@ impl ObjectFile {
         while let Some(byte) = bytes.next() {
             if *byte == b'\0' && bytes.peek().is_some() {
                 let hash_bytes: Vec<_> = bytes.by_ref().take(20).copied().collect();
-                let hash = hex::encode(&hash_bytes);
+                let hash = hex::encode(hash_bytes);
                  let (mode,name) = str::from_utf8(&scratch)?.split_once(' ').unwrap();
 
                 entries.push(TreeEntry {
