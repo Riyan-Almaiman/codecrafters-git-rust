@@ -51,7 +51,8 @@ impl RepositoryCommand {
                 LsTree::print_tree(repo, &hash.clone().unwrap())?;
             }
             RepositoryCommand::WriteTree => {
-                repo.write_tree(env::current_dir()?)?;
+               let hash = repo.write_tree(env::current_dir()?)?;
+                print!("{hash}")
             }
         }
     
