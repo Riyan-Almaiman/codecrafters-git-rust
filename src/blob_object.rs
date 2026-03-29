@@ -58,12 +58,11 @@ impl ObjectFile {
             if *byte == b'\0' && bytes.peek().is_some() {
                 let hash_bytes: Vec<_> = bytes.by_ref().take(20).copied().collect();
                 let hash = hex::encode(&hash_bytes);
-                let pos: usize = scratch.iter().position(|b| *b == b' ').unwrap();
-                let mode = EntryMode::get_mode(str::from_utf8(&scratch[..pos])?)?;
-                let name = str::from_utf8(&scratch[pos + 1..])?;
+                 let (mode,name) = str::from_utf8(&scratch)?.split_once(' ').unwrap();
+
                 entries.push(TreeEntry {
                     hash: hash,
-                    mode: mode,
+                    mode: EntryMode::get_mode(mode)?,
                     name: name.to_string(),
                 });
                 scratch.clear();
