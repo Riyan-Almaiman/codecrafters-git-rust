@@ -1,5 +1,5 @@
 use core::hash;
-use std::fs;
+use std::fs::{self, DirEntry};
 use std::io::{BufWriter, Write};
 use std::path::Path;
 use std::path::PathBuf;
@@ -8,6 +8,7 @@ use std::{fs::File, io::Read};
 use anyhow::{Result, bail};
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
+use is_executable::IsExecutable;
 
 pub enum ObjectFile {
     Blob {
@@ -26,6 +27,29 @@ pub struct TreeEntry {
 }
 
 impl ObjectFile {
+    pub fn entries_to_bytes(entries: &[TreeEntry]) -> Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+
+        for entry in entries {
+            let mode_str = match &entry.mode {
+                EntryMode::RegularFile(s) => s,
+                EntryMode::ExecutableFile(s) => s,
+                EntryMode::SymbolicLink(s) => s,
+                EntryMode::Directory(s) => s,
+            };
+
+            bytes.extend_from_slice(mode_str.as_bytes());
+            bytes.push(b' ');
+            bytes.extend_from_slice(entry.name.as_bytes());
+            bytes.push(b'\0');
+
+            let binary_hash = hex::decode(&entry.hash)?;
+
+            bytes.extend_from_slice(&binary_hash);
+        }
+
+        Ok(bytes)
+    }
     pub fn read_object(hash: &str, contents: &[u8]) -> Result<ObjectFile> {
         let null_pos = contents.iter().position(|&b| b == b'\0').unwrap();
 
@@ -73,11 +97,16 @@ impl ObjectFile {
 
         Ok(entries)
     }
-
-    pub fn format_blob(contents: &[u8], size: u64) -> Vec<u8> {
-        let prefix = b"blob ";
+    pub fn format_tree(contents: &[u8]) -> Vec<u8> {
+        let prefix = b"tree ";
         let null_byte: &[u8] = "\0".as_bytes();
-        let blob = [prefix, size.to_string().as_bytes(), null_byte, &contents].concat();
+        let blob = [
+            prefix,
+            contents.len().to_string().as_bytes(),
+            null_byte,
+            &contents,
+        ]
+        .concat();
         blob
     }
 }
@@ -99,5 +128,21 @@ impl EntryMode {
         };
 
         Ok(mode)
+    }
+    pub fn get_mode_from_entry(entry: DirEntry) -> Result<Self> {
+        if entry.path().is_executable() {
+            return Ok(Self::get_mode("100755")?);
+        }
+        if entry.metadata()?.is_symlink() {
+            return Ok(Self::get_mode("120000")?);
+        }
+        if entry.metadata()?.is_dir() {
+            return Ok(Self::get_mode("40000")?);
+        }
+        if entry.metadata()?.is_file() {
+            return Ok(Self::get_mode("100644")?);
+        }
+
+        bail!("invalid entry")
     }
 }

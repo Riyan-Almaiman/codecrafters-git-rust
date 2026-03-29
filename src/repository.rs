@@ -5,13 +5,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use anyhow::{Result, bail};
+use anyhow::{Ok, Result, bail};
 use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
 use sha1::{Digest, Sha1};
 
-use crate::{blob_object::ObjectFile, utils};
-
-
+use crate::{
+    blob_object::{EntryMode, ObjectFile, TreeEntry},
+    utils,
+};
 
 pub struct Repository {
     pub directory: PathBuf,
@@ -48,39 +49,41 @@ impl Repository {
         is_initialized
     }
 
-    pub fn read_object_from_hash(&mut self, hash: &str) -> Result<String> {
-        let object_path = self.parse_hash_path(hash)?;
-        if !object_path.exists() {
-            bail!("Object not found");
-        }
-        let mut contents = String::new();
-        let file = File::open(object_path)?;
-        let mut zlib: ZlibDecoder<File> = ZlibDecoder::new(file);
-        let mut buf: [u8; 1] = [0u8; 1];
-        loop {
-            let n = zlib.read(&mut buf)?;
-            if n == 0 {
-                break;
-            }
-            if buf[0] == 0 {
-                break;
-            }
-        }
-        zlib.read_to_string(&mut contents)?;
-
-        Ok(contents.trim().to_owned())
-    }
-
-
     pub fn parse_hash_path(&self, hash: &str) -> Result<PathBuf> {
-         if !self.is_initialized {
+        if !self.is_initialized {
             bail!("No repo found")
         }
         Ok(self.objects_path.join(&hash[0..2]).join(&hash[2..]))
     }
+    pub fn write_tree(&self, dir_path: PathBuf) -> Result<String> {
+        let mut tree: Vec<_> = Vec::new();
 
-    pub fn write_blob(&self, file_contents: &[u8], size: u64) -> Result<String> {
-        let blob = ObjectFile::format_blob(file_contents, size);
+        let entries = fs::read_dir(&dir_path)?;
+        for entry in entries {
+            let entry = entry?;
+            if entry.path().is_file() {
+                let file_contents: Vec<u8> = fs::read(entry.path())?;
+
+                tree.push(TreeEntry {
+                    hash: self.write_object("blob", &file_contents)?,
+                    name: entry.file_name().to_str().unwrap().to_string(),
+                    mode: EntryMode::get_mode_from_entry(entry)?,
+                });
+            } else if entry.path().is_dir() {
+                tree.push(TreeEntry {
+                    hash: self.write_tree(entry.path())?,
+                    name: entry.file_name().to_str().unwrap().to_string(),
+                    mode: EntryMode::get_mode_from_entry(entry)?,
+                });
+            }
+        }
+        let object_contents = ObjectFile::entries_to_bytes(&tree)?;
+        let hash = self.write_object("tree", &object_contents)?;
+        Ok(hash)
+    }
+
+    pub fn write_object(&self, object_type: &str, contents: &[u8]) -> Result<String> {
+        let blob = Self::format_blob(contents, object_type)?;
         let hash: String = self.hash(&blob);
         let hash_path = self.parse_hash_path(&hash)?;
         if let Some(parent) = hash_path.parent() {
@@ -90,9 +93,23 @@ impl Repository {
 
         Ok(hash)
     }
+    pub fn format_blob(contents: &[u8], object_type: &str) -> Result<Vec<u8>> {
+        let prefix = match object_type {
+            "tree" => b"tree ",
+            "blob" => b"blob ",
+            _ => bail!("invalid object type"),
+        };
+        let null_byte: &[u8] = "\0".as_bytes();
+        let blob = [
+            prefix,
+            contents.len().to_string().as_bytes(),
+            null_byte,
+            &contents,
+        ]
+        .concat();
+        Ok(blob)
+    }
     pub fn hash(&self, contents: &[u8]) -> String {
         hex::encode(Sha1::digest(contents))
     }
-
-  
 }

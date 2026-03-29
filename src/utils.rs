@@ -1,5 +1,5 @@
 use std::{
-    fs::File,
+    fs::{DirEntry, File},
     io::{BufWriter, Read, Write},
     path::PathBuf,
 };
@@ -23,4 +23,11 @@ pub fn read_decompressed_file(path: &PathBuf) -> Result<Vec<u8>> {
     decoder.read_to_end(&mut contents)?;
 
     Ok(contents)
+}
+
+fn is_hidden(entry: &DirEntry) -> bool {
+    entry.file_name()
+         .to_str()
+         .map(|s| s.starts_with("."))
+         .unwrap_or(false)
 }

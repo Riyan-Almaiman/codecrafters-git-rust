@@ -1,3 +1,5 @@
+use std::env;
+
 use anyhow::{Result, bail};
 use clap::Subcommand;
 
@@ -23,7 +25,9 @@ pub enum RepositoryCommand {
          hash: Option<String>,
         #[arg(long = "name-only")]
          name_only: bool
-    }
+    },
+  #[command(name = "write-tree")]
+    WriteTree 
 }
 
 impl RepositoryCommand {
@@ -45,6 +49,9 @@ impl RepositoryCommand {
             } 
             RepositoryCommand::LsTree { hash, name_only } => {
                 LsTree::print_tree(repo, &hash.clone().unwrap())?;
+            }
+            RepositoryCommand::WriteTree => {
+                repo.write_tree(env::current_dir()?)?;
             }
         }
     

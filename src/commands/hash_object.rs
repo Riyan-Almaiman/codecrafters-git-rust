@@ -11,8 +11,9 @@ pub struct HashObject;
 
 impl HashObject {
     pub fn hash_object(repo: &mut Repository, file_path: &str) -> Result<()> {
-        let contents = fs::read(PathBuf::from(file_path))?;
-        let hash = repo.write_blob(&contents, contents.len() as u64)?;
+                let file_contents = fs::read(PathBuf::from(file_path))?;
+
+        let hash = repo.write_object( "blob", &file_contents)?;
         print!("{}", hash);
         Ok(())
     }
