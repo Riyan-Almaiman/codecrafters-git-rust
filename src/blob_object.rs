@@ -35,7 +35,7 @@ impl ObjectFile {
 
     pub fn read_object(hash: &str, contents: &[u8]) -> Result<ObjectFile> {
 
-        let null_pos = contents[4..].iter().position(|&b| b == 0).unwrap();
+        let null_pos = contents[4..].iter().position(|&b| b == b'\0').unwrap();
         let size = str::from_utf8(&contents[4..4 + null_pos])?.parse()?;
         let data = if null_pos + 1 < contents.len() {
              &contents[null_pos+1..]
