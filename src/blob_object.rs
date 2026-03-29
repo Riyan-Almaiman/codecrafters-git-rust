@@ -69,7 +69,7 @@ impl ObjectFile {
                 if **byte == b'\0' {
                      let hash_bytes:Vec<_> = bytes.by_ref().take(20).copied().collect();
                      let hash = hex::encode(&hash_bytes);
-                     let mut prefix = scratch.split(|&b| b == b' ');
+                     let mut prefix = scratch.splitn(2, |&b| b == b' ');
                      let mode = EntryMode::get_mode( str::from_utf8(prefix.next().unwrap())?)?;
                      let name = str::from_utf8(prefix.next().unwrap())?;
                      entries.push(TreeEntry {
