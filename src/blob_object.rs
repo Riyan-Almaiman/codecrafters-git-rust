@@ -53,9 +53,9 @@ impl ObjectFile {
             bail!("empty tree object")
         }
         let mut scratch: Vec<u8> = Vec::new();
-        let mut bytes = contents.iter();
+        let mut bytes = contents.iter().peekable();
         while let Some(byte) = bytes.next() {
-            if *byte == b'\0' {
+            if *byte == b'\0' && bytes.peek().is_some() {
                 let hash_bytes: Vec<_> = bytes.by_ref().take(20).copied().collect();
                 let hash = hex::encode(&hash_bytes);
                 let pos: usize = scratch.iter().position(|b| *b == b' ').unwrap();
