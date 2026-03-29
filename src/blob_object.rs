@@ -35,14 +35,14 @@ impl ObjectFile {
 
     pub fn read_object(hash: &str, contents: &[u8]) -> Result<ObjectFile> {
 
-        let null_pos = contents[5..].iter().position(|&b| b == 0).unwrap();
-        let size = str::from_utf8(&contents[5..5 + null_pos])?.parse()?;
+        let null_pos = contents[4..].iter().position(|&b| b == 0).unwrap();
+        let size = str::from_utf8(&contents[4..4 + null_pos])?.parse()?;
         let data = if null_pos + 1 < contents.len() {
              &contents[null_pos+1..]
         }else {
             &[]
         };
-        let object = match &contents[0..5] {
+        let object = match &contents[0..4] {
            b"tree " => Self::Tree {
                 hash: hash.to_string(),
                 size: size,
@@ -65,8 +65,8 @@ impl ObjectFile {
         }
         let mut scratch: Vec<u8>= Vec::new();
         let mut bytes = contents.iter();
-        while let Some(byte) = &bytes.next() {
-                if **byte == b'\0' {
+        while let Some(byte) = bytes.next() {
+                if *byte == b'\0' {
                      let hash_bytes:Vec<_> = bytes.by_ref().take(20).copied().collect();
                      let hash = hex::encode(&hash_bytes);
                      let  pos = scratch.iter().position(|b| *b == b' ').unwrap();
@@ -80,7 +80,7 @@ impl ObjectFile {
                      scratch.clear();
                 }
                 else {
-                scratch.push(**byte);
+                scratch.push(*byte);
 
                 }
         }
