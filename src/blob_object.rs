@@ -32,14 +32,9 @@ impl ObjectFile {
 
         let header = str::from_utf8(&contents[..null_pos])?;
         let pos: usize = header.chars().position(|b| b == ' ').unwrap();
-       
+        let data = &contents[null_pos+1..];
 
-        let size = str::from_utf8(&contents[4..4 + null_pos])?.parse()?;
-        let data = if null_pos + 1 < contents.len() {
-            &contents[null_pos + 1..]
-        } else {
-            &[]
-        };
+
         let object = match &contents[..null_pos] {
             b"tree " => Self::Tree {
                 hash: hash.to_string(),
