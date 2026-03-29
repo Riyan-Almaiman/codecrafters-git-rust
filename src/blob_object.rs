@@ -12,11 +12,9 @@ pub enum ObjectFile {
     Blob {
         hash: String,
         contents: String,
-        size: u64,
     },
     Tree {
         hash: String,
-        size: u64,
         entries: Vec<TreeEntry>,
     },
 }
@@ -38,13 +36,11 @@ impl ObjectFile {
         let object = match &contents[..null_pos] {
             b"tree " => Self::Tree {
                 hash: hash.to_string(),
-                size: size,
                 entries: Self::parse_tree(data)?,
             },
             b"blob " => Self::Blob {
                 hash: hash.to_string(),
                 contents: str::from_utf8(data)?.to_string(),
-                size,
             },
             _ => bail!("invalid blob"),
         };
