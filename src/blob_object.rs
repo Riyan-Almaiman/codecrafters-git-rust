@@ -63,15 +63,15 @@ impl ObjectFile {
          if contents.is_empty() {
             bail!("empty tree object")
         }
-        let mut scratch= Vec::new();
+        let mut scratch: Vec<u8>= Vec::new();
         let mut bytes = contents.iter();
         while let Some(byte) = &bytes.next() {
                 if **byte == b'\0' {
                      let hash_bytes:Vec<_> = bytes.by_ref().take(20).copied().collect();
                      let hash = hex::encode(&hash_bytes);
-                     let mut prefix = scratch.splitn(2, |&b| b == b' ');
-                     let mode = EntryMode::get_mode( str::from_utf8(prefix.next().unwrap())?)?;
-                     let name = str::from_utf8(prefix.next().unwrap())?;
+                     let  pos = scratch.iter().position(|b| *b == b' ').unwrap();
+                     let mode = EntryMode::get_mode( str::from_utf8(&scratch[..pos])?)?;
+                     let name = str::from_utf8(&scratch[pos + 1..])?;
                      entries.push(TreeEntry {
                             hash:hash,
                             mode:mode,
