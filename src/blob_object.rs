@@ -28,17 +28,16 @@ impl ObjectFile {
     pub fn read_object(hash: &str, contents: &[u8]) -> Result<ObjectFile> {
         let null_pos = contents.iter().position(|&b| b == b'\0').unwrap();
 
-        let header = str::from_utf8(&contents[..null_pos])?;
-        let pos: usize = header.chars().position(|b| b == ' ').unwrap();
+        let (object_type, size) = str::from_utf8(&contents[..null_pos])?.split_once(' ').unwrap();
         let data = &contents[null_pos+1..];
 
 
-        let object = match &contents[..null_pos] {
-            b"tree " => Self::Tree {
+        let object = match object_type {
+            "tree " => Self::Tree {
                 hash: hash.to_string(),
                 entries: Self::parse_tree(data)?,
             },
-            b"blob " => Self::Blob {
+            "blob " => Self::Blob {
                 hash: hash.to_string(),
                 contents: str::from_utf8(data)?.to_string(),
             },
