@@ -1,15 +1,22 @@
-
+use std::fs;
+use std::io::{BufWriter, Write};
+use std::path::Path;
+use std::path::PathBuf;
+use std::{fs::File, io::Read};
 
 use anyhow::{Result, bail};
-
+use flate2::Compression;
+use flate2::write::ZlibEncoder;
 
 pub enum ObjectFile {
     Blob {
         hash: String,
         contents: String,
+        size: u64,
     },
     Tree {
         hash: String,
+        size: u64,
         entries: Vec<TreeEntry>,
     },
 }
@@ -23,17 +30,26 @@ impl ObjectFile {
     pub fn read_object(hash: &str, contents: &[u8]) -> Result<ObjectFile> {
         let null_pos = contents.iter().position(|&b| b == b'\0').unwrap();
 
-        let data = &contents[null_pos + 1..];
+        let header = str::from_utf8(&contents[..null_pos])?;
+        let pos: usize = header.chars().position(|b| b == ' ').unwrap();
+       
 
-   
-        let object = match &contents[0..4] {
+        let size = str::from_utf8(&contents[4..4 + null_pos])?.parse()?;
+        let data = if null_pos + 1 < contents.len() {
+            &contents[null_pos + 1..]
+        } else {
+            &[]
+        };
+        let object = match &contents[..null_pos] {
             b"tree " => Self::Tree {
                 hash: hash.to_string(),
+                size: size,
                 entries: Self::parse_tree(data)?,
             },
             b"blob " => Self::Blob {
                 hash: hash.to_string(),
                 contents: str::from_utf8(data)?.to_string(),
+                size,
             },
             _ => bail!("invalid blob"),
         };
