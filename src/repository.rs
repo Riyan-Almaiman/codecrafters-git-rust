@@ -79,6 +79,7 @@ impl Repository {
         }else {
             contents.push_str("No Commit message");
         }
+        contents.push('\n');
 
        self.write_object("commit",contents.as_bytes() )
 
