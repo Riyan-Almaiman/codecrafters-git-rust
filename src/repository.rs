@@ -65,22 +65,20 @@ impl Repository {
            contents.push_str( format!("parent {}\n", parent_hash).as_str());
         }
         let git_config = env::home_dir().unwrap().join(".gitconfig");
-        let (name, email) = if let Some((name, email)) = Self::parse_gitconfig(&git_config)? {
-            (name, email)
-        } else {
-            ("John Doe".to_string(), "john@example.com".to_string())
-        };
+  
+         let (name, email) =  Self::parse_gitconfig(&git_config)
+                        .unwrap_or_else(| _| ("John Doe".to_string(), "john@example.com".to_string()));
 
         contents.push_str( format!("author {} <{}> {}\n", name, email, Self::git_timestamp()).as_str());
 
         contents.push_str(format!("committer {} <{}> {}\n", name, email, Self::git_timestamp()).as_str());
         contents.push('\n');
 
-        let line5 = if let Some(commit) = commit_message {
-            contents.push_str(commit);
-        } else {
-            contents.push_str("No message");
-        };
+        if let Some(commit_message) = commit_message {
+            contents.push_str(commit_message);
+        }else {
+            contents.push_str("No Commit message");
+        }
 
        self.write_object("commit",contents.as_bytes() )
 
@@ -155,7 +153,7 @@ impl Repository {
     pub fn hash(&self, contents: &[u8]) -> String {
         hex::encode(Sha1::digest(contents))
     }
-    fn parse_gitconfig(path: &Path) -> Result<Option<(String, String)>> {
+    fn parse_gitconfig(path: &Path) -> Result<(String, String)> {
         let contents = fs::read_to_string(path)?;
 
         let mut in_user_section = false;
@@ -188,8 +186,8 @@ impl Repository {
         }
 
         match (name, email) {
-            (Some(n), Some(e)) => Ok(Some((n, e))),
-            _ => Ok(None),
+            (Some(n), Some(e)) => Ok((n, e)),
+            _ => bail!("config not found"),
         }
     }
     fn git_timestamp() -> String {
