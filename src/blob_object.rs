@@ -1,13 +1,10 @@
-use core::hash;
-use std::fs::{self, DirEntry};
-use std::io::{BufWriter, Write};
-use std::path::Path;
-use std::path::PathBuf;
-use std::{fs::File, io::Read};
+
+
+
+use std::fs::DirEntry;
 
 use anyhow::{Result, bail};
-use flate2::Compression;
-use flate2::write::ZlibEncoder;
+
 use is_executable::IsExecutable;
 
 pub enum ObjectFile {
@@ -19,6 +16,7 @@ pub enum ObjectFile {
         hash: String,
         entries: Vec<TreeEntry>,
     },
+
 }
 pub struct TreeEntry {
     pub mode: EntryMode,
@@ -50,28 +48,33 @@ impl ObjectFile {
 
         Ok(bytes)
     }
-    pub fn read_object(hash: &str, contents: &[u8]) -> Result<ObjectFile> {
-        let null_pos = contents.iter().position(|&b| b == b'\0').unwrap();
+pub fn read_object(hash: &str, contents: &[u8]) -> Result<ObjectFile> {
+    let null_pos = contents.iter().position(|&b| b == b'\0').unwrap();
 
-        let (object_type, size) = str::from_utf8(&contents[..null_pos])?
-            .split_once(' ')
-            .unwrap();
-        let data = &contents[null_pos + 1..];
+    let (object_type, _size) = std::str::from_utf8(&contents[..null_pos])?
+        .split_once(' ')
+        .unwrap();
 
-        let object = match object_type {
-            "tree" => Self::Tree {
-                hash: hash.to_string(),
-                entries: Self::parse_tree(data)?,
-            },
-            "blob" => Self::Blob {
-                hash: hash.to_string(),
-                contents: str::from_utf8(data)?.to_string(),
-            },
-            _ => bail!("invalid blob"),
-        };
+    let data = &contents[null_pos + 1..];
 
-        Ok(object)
-    }
+    let object = match object_type {
+        "tree" => Self::Tree {
+            hash: hash.to_string(),
+            entries: Self::parse_tree(data)?,
+        },
+        "blob" => Self::Blob {
+            hash: hash.to_string(),
+            contents: std::str::from_utf8(data)?.to_string(),
+        },
+        "commit" => Self::Blob { 
+            hash: hash.to_string(),
+            contents: std::str::from_utf8(data)?.to_string(),
+        },
+        _ => bail!("invalid object"),
+    };
+
+    Ok(object)
+}
 
     fn parse_tree(contents: &[u8]) -> Result<Vec<TreeEntry>> {
         let mut entries = Vec::new();

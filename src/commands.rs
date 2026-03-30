@@ -2,7 +2,7 @@ use std::env;
 
 use anyhow::{Result, bail};
 use clap::Subcommand;
-
+mod commit_tree;
 use crate::{cli::Cli, commands::{cat_file::CatFile, hash_object::HashObject, init::Init, ls_tree::LsTree}, repository::Repository};
 mod init;
 mod cat_file;
@@ -27,7 +27,18 @@ pub enum RepositoryCommand {
          name_only: bool
     },
   #[command(name = "write-tree")]
-    WriteTree 
+    WriteTree,
+
+      #[command(name = "commit-tree")]
+      CommitTree {
+                tree_hash: String,
+                 #[arg(short = 'p')]
+                 parent: Option<String>, 
+                         #[arg(short = 'm')]
+                message: Option<String>
+
+      }
+
 }
 
 impl RepositoryCommand {
@@ -52,6 +63,10 @@ impl RepositoryCommand {
             }
             RepositoryCommand::WriteTree => {
                let hash = repo.write_tree(env::current_dir()?)?;
+                print!("{hash}")
+            }
+              RepositoryCommand::CommitTree {tree_hash, parent, message } => {
+               let hash = repo.commit_tree(tree_hash, parent.as_deref(), message.as_deref())?;
                 print!("{hash}")
             }
         }

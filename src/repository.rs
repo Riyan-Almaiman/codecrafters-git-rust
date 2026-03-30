@@ -1,8 +1,11 @@
+use chrono::Local;
 use std::{
     env,
+    fmt::format,
     fs::{self, File},
     io::{BufWriter, Read, Write},
     path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use anyhow::{Ok, Result, bail};
@@ -49,6 +52,40 @@ impl Repository {
         is_initialized
     }
 
+    //5efb9bc29c482e023e40e0a2b3b7e49cec842034
+    pub fn commit_tree(
+        &self,
+        tree_hash: &str,
+        parent_hash: Option<&str>,
+        commit_message: Option<&str>,
+    ) -> Result<String> {
+        let mut contents = String::new();
+         contents.push_str(format!("tree {}\n", tree_hash).as_str());
+        if let Some(parent_hash) = parent_hash {
+           contents.push_str( format!("parent {}\n", parent_hash).as_str());
+        }
+        let git_config = env::home_dir().unwrap().join(".gitconfig");
+        let (name, email) = if let Some((name, email)) = Self::parse_gitconfig(&git_config)? {
+            (name, email)
+        } else {
+            ("John Doe".to_string(), "john@example.com".to_string())
+        };
+
+        contents.push_str( format!("author {} <{}> {}\n", name, email, Self::git_timestamp()).as_str());
+
+        contents.push_str(format!("committer {} <{}> {}\n", name, email, Self::git_timestamp()).as_str());
+        contents.push('\n');
+
+        let line5 = if let Some(commit) = commit_message {
+            contents.push_str(commit);
+        } else {
+            contents.push_str("No message");
+        };
+
+       self.write_object("commit",contents.as_bytes() )
+
+    }
+
     pub fn parse_hash_path(&self, hash: &str) -> Result<PathBuf> {
         if !self.is_initialized {
             bail!("No repo found")
@@ -62,7 +99,7 @@ impl Repository {
         for entry in entries {
             let entry = entry?;
             let name = entry.file_name().to_str().unwrap().to_string();
-            if name.starts_with('.'){
+            if name.starts_with('.') {
                 continue;
             }
             if entry.path().is_file() {
@@ -81,7 +118,7 @@ impl Repository {
                 });
             }
         }
-        tree.sort_by(|a: &TreeEntry, b| a.name.cmp(&b.name));
+        tree.sort_by(|a: &TreeEntry, b: &TreeEntry| a.name.cmp(&b.name));
         let object_contents = ObjectFile::entries_to_bytes(&tree)?;
         let hash = self.write_object("tree", &object_contents)?;
         Ok(hash)
@@ -100,8 +137,9 @@ impl Repository {
     }
     pub fn format_blob(contents: &[u8], object_type: &str) -> Result<Vec<u8>> {
         let prefix = match object_type {
-            "tree" => b"tree ",
-            "blob" => b"blob ",
+            "tree" => b"tree ".as_slice(),
+            "blob" => b"blob ".as_slice(),
+            "commit" => b"commit ".as_slice(),
             _ => bail!("invalid object type"),
         };
         let null_byte: &[u8] = "\0".as_bytes();
@@ -116,5 +154,56 @@ impl Repository {
     }
     pub fn hash(&self, contents: &[u8]) -> String {
         hex::encode(Sha1::digest(contents))
+    }
+    fn parse_gitconfig(path: &Path) -> Result<Option<(String, String)>> {
+        let contents = fs::read_to_string(path)?;
+
+        let mut in_user_section = false;
+        let mut name: Option<String> = None;
+        let mut email: Option<String> = None;
+
+        for line in contents.lines() {
+            let line = line.trim();
+
+            // detect section
+            if line.starts_with('[') && line.ends_with(']') {
+                in_user_section = line == "[user]";
+                continue;
+            }
+
+            if !in_user_section {
+                continue;
+            }
+
+            if let Some((key, value)) = line.split_once('=') {
+                let key = key.trim();
+                let value = value.trim();
+
+                match key {
+                    "name" => name = Some(value.to_string()),
+                    "email" => email = Some(value.to_string()),
+                    _ => {}
+                }
+            }
+        }
+
+        match (name, email) {
+            (Some(n), Some(e)) => Ok(Some((n, e))),
+            _ => Ok(None),
+        }
+    }
+    fn git_timestamp() -> String {
+        let now = Local::now();
+
+        let timestamp = now.timestamp(); // seconds since epoch
+        let offset = now.offset().local_minus_utc();
+
+        let sign = if offset >= 0 { '+' } else { '-' };
+        let offset = offset.abs();
+
+        let hours = offset / 3600;
+        let minutes = (offset % 3600) / 60;
+
+        format!("{} {}{:02}{:02}", timestamp, sign, hours, minutes)
     }
 }

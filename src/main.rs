@@ -12,8 +12,6 @@ mod commands;
 mod blob_object;
 mod utils;
 fn main() -> Result<()> {
-    // You can use print statements as follows for debugging, they'll be visible when running tests.
-    eprintln!("Logs from your program will appear here!");
     let cli = Cli::new();
     let mut  repo =  Repository::init();
     let command = cli.command;

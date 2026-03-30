@@ -18,7 +18,7 @@ impl Init {
         fs::create_dir(".git/refs")?;
 
         fs::write(".git/HEAD", "ref: refs/heads/main\n")?;
-
+        println!("Repository Initialized");
         Ok(())
     }
 }
