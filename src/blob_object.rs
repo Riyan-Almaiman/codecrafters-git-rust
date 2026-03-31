@@ -55,8 +55,7 @@ impl ObjectFile {
             .split_once(' ')
             .unwrap();
 
-        let data = &contents[null_pos + 1..];
-        println!("{}", object_type);
+        let data: &[u8] = &contents[null_pos + 1..];
         let object = match object_type {
             "tree" => Self::Tree {
                 hash: hash.to_string(),
