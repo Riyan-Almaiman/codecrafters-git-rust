@@ -2,15 +2,11 @@ use chrono::Local;
 use std::{
     collections::HashMap,
     env,
-    fmt::format,
-    fs::{self, File},
-    io::{BufWriter, Read, Write},
+    fs::{self},
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 use anyhow::{Ok, Result, bail};
-use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
 use sha1::{Digest, Sha1};
 
 use crate::{
@@ -161,6 +157,34 @@ impl Repository {
         utils::write_compressed_file(&hash_path, &blob)?;
 
         Ok(hash)
+    }
+    pub fn write_fetched_objects(
+        &self,
+        objects: &HashMap<String, (ObjectType, Vec<u8>)>,
+    ) -> Result<()> {
+        for (expected_hash, (object_type, data)) in objects {
+            let object_type = match object_type {
+                ObjectType::Blob => "blob",
+                ObjectType::Tree => "tree",
+                ObjectType::Commit => "commit",
+                _ => continue,
+            };
+
+            let actual_hash = self.write_object(object_type, data)?;
+            if &actual_hash != expected_hash {
+                bail!("object hash mismatch: expected {}, got {}", expected_hash, actual_hash);
+            }
+        }
+
+        Ok(())
+    }
+    pub fn update_head(&self, hash: &str) -> Result<()> {
+        let head_ref = self.refs_path.join("heads").join("main");
+        if let Some(parent) = head_ref.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(head_ref, format!("{}\n", hash))?;
+        Ok(())
     }
     pub fn checkout_tree(
         &self,

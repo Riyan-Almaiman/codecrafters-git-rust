@@ -1,6 +1,5 @@
-use std::{collections::HashMap, env, os::raw, path::PathBuf};
+use std::{env, path::PathBuf};
 
-use crate::packfile::ParsedObject;
 use anyhow::Result;
 
 use crate::{
@@ -41,6 +40,8 @@ impl Clone {
         let packfile = PackFile::new(pack);
 
         let objects = packfile.parse_full_objects(&repo)?;
+        repo.write_fetched_objects(&objects)?;
+        repo.update_head(&head_hash)?;
 
         let (obj_type, commit_data) = objects.get(&head_hash).expect("HEAD commit not found");
         if !matches!(obj_type, ObjectType::Commit) {
