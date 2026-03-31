@@ -34,16 +34,11 @@ impl PackFile {
 
         let mut objects = Vec::new();
 
-   for _ in 0..num_objects {
-    let pos = reader.position() as usize;
-
-    let parsed = match self.read_object(&mut reader) {
-        Ok(v) => v,
-        Err(_) => break,
-    };
-
-    objects.push((pos, parsed));
-}
+        for _ in 0..num_objects {
+            let pos = reader.position() as usize;
+            let parsed = self.read_object(&mut reader)?;
+            objects.push((pos, parsed));
+        }
 
         Ok(objects)
     }
@@ -79,7 +74,7 @@ impl PackFile {
                 }
 
                 ParsedObject::RefDelta { base, data } => {
-                    ref_deltas.push((base, data));
+                    ref_deltas.push((pos, base, data));
                 }
 
                 ParsedObject::OfsDelta { offset, data } => {
@@ -97,7 +92,7 @@ impl PackFile {
 
             // --- REF ---
             let mut next_ref = Vec::new();
-            for (base_hash_bytes, delta_data) in pending_ref {
+            for (current_pos, base_hash_bytes, delta_data) in pending_ref {
                 let base_hash = hex::encode(base_hash_bytes);
 
                 if let Some((base_type, base_data)) = full_objects.get(&base_hash) {
@@ -114,10 +109,11 @@ impl PackFile {
                     )?;
 
                     let hash = repo.hash(&full);
+                    position_map.insert(current_pos, hash.clone());
                     full_objects.insert(hash, (*base_type, result));
                     progress = true;
                 } else {
-                    next_ref.push((base_hash_bytes, delta_data));
+                    next_ref.push((current_pos, base_hash_bytes, delta_data));
                 }
             }
             pending_ref = next_ref;
@@ -162,8 +158,12 @@ impl PackFile {
             }
             pending_ofs = next_ofs;
 
-            if !progress {
+            if pending_ref.is_empty() && pending_ofs.is_empty() {
                 break;
+            }
+
+            if !progress {
+                bail!("could not resolve all deltas: ref={}, ofs={}", pending_ref.len(), pending_ofs.len());
             }
         }
 
@@ -276,34 +276,22 @@ impl PackFile {
     out
 }
     fn read_zlib(&self, reader: &mut Cursor<Vec<u8>>, size: u64) -> Result<Vec<u8>> {
+        let start = reader.position() as usize;
+        let input = &reader.get_ref()[start..];
         let mut decompressor = Decompress::new(true);
         let mut output = Vec::with_capacity(size as usize);
 
-        let mut input_buf = [0u8; 8192];
+        decompressor.decompress_vec(input, &mut output, FlushDecompress::Finish)?;
 
-        while output.len() < size as usize {
-            let pos_before = reader.position();
-
-            let bytes_read = reader.read(&mut input_buf)?;
-            if bytes_read == 0 {
-                break;
-            }
-
-            let before_in = decompressor.total_in();
-
-            decompressor.decompress_vec(
-                &input_buf[..bytes_read],
-                &mut output,
-                FlushDecompress::None,
-            )?;
-
-            let consumed = (decompressor.total_in() - before_in) as usize;
-
-            let unused = bytes_read - consumed;
-            if unused > 0 {
-                reader.set_position(pos_before + consumed as u64);
-            }
+        if output.len() != size as usize {
+            bail!(
+                "zlib size mismatch: expected {}, got {}",
+                size,
+                output.len()
+            );
         }
+
+        reader.set_position((start + decompressor.total_in() as usize) as u64);
 
         Ok(output)
     }
