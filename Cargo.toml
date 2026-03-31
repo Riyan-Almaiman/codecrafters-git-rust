@@ -12,6 +12,8 @@ chrono = "0.4.44"
 clap = { version = "4.6.0", features = ["derive"] }
 flate2 = "1.0.34"                                # compression
 hex = "0.4.3"
+reqwest = { version = "0.13.2", features = [ "blocking"] }
+
 is_executable = "1.0.5"
 sha1 = "0.11.0"
 thiserror = "1.0.38"                             # error handling

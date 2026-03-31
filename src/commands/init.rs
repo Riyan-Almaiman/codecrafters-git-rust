@@ -8,8 +8,8 @@ use crate::{cli::Cli, repository::Repository};
 pub struct Init;
 
 impl Init {
-    pub fn run(&self, repo: &mut Repository) -> Result<()> {
-        if repo.is_initialized() {
+    pub fn init(&self) -> Result<()> {
+        if self.is_initialized() {
             bail!("Already intialized");
         }
         fs::create_dir(".git")?;

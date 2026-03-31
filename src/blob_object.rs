@@ -1,23 +1,22 @@
-
-
-
 use std::fs::DirEntry;
 
 use anyhow::{Result, bail};
 
 use is_executable::IsExecutable;
 
+#[derive(Debug)]
 pub enum ObjectFile {
     Blob {
         hash: String,
-        contents: String,
+        contents: Vec<u8>,
     },
     Tree {
         hash: String,
         entries: Vec<TreeEntry>,
-    },
-
+    }
 }
+#[derive(Debug)]
+
 pub struct TreeEntry {
     pub mode: EntryMode,
     pub name: String,
@@ -48,35 +47,36 @@ impl ObjectFile {
 
         Ok(bytes)
     }
-pub fn read_object(hash: &str, contents: &[u8]) -> Result<ObjectFile> {
-    let null_pos = contents.iter().position(|&b| b == b'\0').unwrap();
 
-    let (object_type, _size) = std::str::from_utf8(&contents[..null_pos])?
-        .split_once(' ')
-        .unwrap();
+    pub fn parse_object_bytes(hash: &str, contents: &[u8]) -> Result<ObjectFile> {
+        let null_pos = contents.iter().position(|&b| b == b'\0').unwrap();
 
-    let data = &contents[null_pos + 1..];
+        let (object_type, _size) = std::str::from_utf8(&contents[..null_pos])?
+            .split_once(' ')
+            .unwrap();
 
-    let object = match object_type {
-        "tree" => Self::Tree {
-            hash: hash.to_string(),
-            entries: Self::parse_tree(data)?,
-        },
-        "blob" => Self::Blob {
-            hash: hash.to_string(),
-            contents: std::str::from_utf8(data)?.to_string(),
-        },
-        "commit" => Self::Blob { 
-            hash: hash.to_string(),
-            contents: std::str::from_utf8(data)?.to_string(),
-        },
-        _ => bail!("invalid object"),
-    };
+        let data = &contents[null_pos + 1..];
+        println!("{}", object_type);
+        let object = match object_type {
+            "tree" => Self::Tree {
+                hash: hash.to_string(),
+                entries: Self::parse_tree(data)?,
+            },
+            "blob" => Self::Blob {
+                hash: hash.to_string(),
+                contents: data.to_vec(),
+            },
+            "commit" => Self::Blob {
+                hash: hash.to_string(),
+                contents: data.to_vec(),
+            },
+            _ => bail!("invalid object"),
+        };
 
-    Ok(object)
-}
+        Ok(object)
+    }
 
-    fn parse_tree(contents: &[u8]) -> Result<Vec<TreeEntry>> {
+    pub fn parse_tree(contents: &[u8]) -> Result<Vec<TreeEntry>> {
         let mut entries = Vec::new();
         if contents.is_empty() {
             bail!("empty tree object")
@@ -100,8 +100,9 @@ pub fn read_object(hash: &str, contents: &[u8]) -> Result<ObjectFile> {
 
         Ok(entries)
     }
-
 }
+
+#[derive(Debug)]
 
 pub enum EntryMode {
     RegularFile(String),

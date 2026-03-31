@@ -1,5 +1,6 @@
 use chrono::Local;
 use std::{
+    collections::HashMap,
     env,
     fmt::format,
     fs::{self, File},
@@ -16,28 +17,53 @@ use crate::{
     blob_object::{EntryMode, ObjectFile, TreeEntry},
     utils,
 };
+#[derive(Debug, Clone, Copy)]
 
+pub enum ObjectType {
+    Commit,
+    Tree,
+    Blob,
+    Tag,
+    OfsDelta,
+    RefDelta,
+}
+#[derive(Debug)]
 pub struct Repository {
     pub directory: PathBuf,
+    pub git_folder: PathBuf,
     pub objects_path: PathBuf,
     pub refs_path: PathBuf,
     pub head_file: PathBuf,
     pub is_initialized: bool,
 }
 impl Repository {
-    pub fn init() -> Self {
-        let current_dir = env::current_dir().unwrap().join(".git");
+    pub fn new(dir: &PathBuf) -> Self {
         let mut repo: Repository = Repository {
-            directory: current_dir.clone(),
-            objects_path: current_dir.clone().join("objects"),
-            refs_path: current_dir.clone().join("refs"),
-            head_file: current_dir.clone().join("HEAD"),
+            directory: dir.clone(),
+            git_folder: dir.clone().join(".git"),
+            objects_path: dir.clone().join(".git/objects"),
+            refs_path: dir.clone().join(".git/refs"),
+            head_file: dir.clone().join(".git/HEAD"),
             is_initialized: false,
         };
         repo.is_initialized();
         repo
     }
+    pub fn init(&mut self) -> Result<()> {
+        if self.is_initialized() {
+                    println!("Repository Already intialized");
 
+           return  Ok(())
+        }
+
+        fs::create_dir(&self.git_folder)?;
+        fs::create_dir(self.git_folder.join("objects"))?;
+        fs::create_dir(self.git_folder.join("refs"))?;
+        fs::write(self.git_folder.join("HEAD"), "ref: refs/heads/main\n")?;
+        self.is_initialized = true;
+        println!("Repository Initialized");
+        Ok(())
+    }
     pub fn is_initialized(&mut self) -> bool {
         let mut is_initialized = false;
 
@@ -60,29 +86,31 @@ impl Repository {
         commit_message: Option<&str>,
     ) -> Result<String> {
         let mut contents = String::new();
-         contents.push_str(format!("tree {}\n", tree_hash).as_str());
+        contents.push_str(format!("tree {}\n", tree_hash).as_str());
         if let Some(parent_hash) = parent_hash {
-           contents.push_str( format!("parent {}\n", parent_hash).as_str());
+            contents.push_str(format!("parent {}\n", parent_hash).as_str());
         }
         let git_config = env::home_dir().unwrap().join(".gitconfig");
-  
-         let (name, email) =  Self::parse_gitconfig(&git_config)
-                        .unwrap_or_else(| _| ("John Doe".to_string(), "john@example.com".to_string()));
 
-        contents.push_str( format!("author {} <{}> {}\n", name, email, Self::git_timestamp()).as_str());
+        let (name, email) = Self::parse_gitconfig(&git_config)
+            .unwrap_or_else(|_| ("John Doe".to_string(), "john@example.com".to_string()));
 
-        contents.push_str(format!("committer {} <{}> {}\n", name, email, Self::git_timestamp()).as_str());
+        contents
+            .push_str(format!("author {} <{}> {}\n", name, email, Self::git_timestamp()).as_str());
+
+        contents.push_str(
+            format!("committer {} <{}> {}\n", name, email, Self::git_timestamp()).as_str(),
+        );
         contents.push('\n');
 
         if let Some(commit_message) = commit_message {
             contents.push_str(commit_message);
-        }else {
+        } else {
             contents.push_str("No Commit message");
         }
         contents.push('\n');
 
-       self.write_object("commit",contents.as_bytes() )
-
+        self.write_object("commit", contents.as_bytes())
     }
 
     pub fn parse_hash_path(&self, hash: &str) -> Result<PathBuf> {
@@ -96,7 +124,7 @@ impl Repository {
 
         let entries = fs::read_dir(&dir_path)?;
         for entry in entries {
-            let entry = entry?;
+            let entry: fs::DirEntry = entry?;
             let name = entry.file_name().to_str().unwrap().to_string();
             if name.starts_with('.') {
                 continue;
@@ -118,7 +146,7 @@ impl Repository {
             }
         }
         tree.sort_by(|a: &TreeEntry, b: &TreeEntry| a.name.cmp(&b.name));
-        let object_contents = ObjectFile::entries_to_bytes(&tree)?;
+        let object_contents: Vec<u8> = ObjectFile::entries_to_bytes(&tree)?;
         let hash = self.write_object("tree", &object_contents)?;
         Ok(hash)
     }
@@ -133,6 +161,37 @@ impl Repository {
         utils::write_compressed_file(&hash_path, &blob)?;
 
         Ok(hash)
+    }
+    pub fn checkout_tree(
+        &self,
+        hash: &str,
+        objects: &HashMap<String, (ObjectType, Vec<u8>)>,
+        path: &std::path::Path,
+    ) -> anyhow::Result<()> {
+        if !objects.contains_key(hash) {
+            println!("missing object {}", hash);
+        }
+        let Some((_, data)) = objects.get(hash) else {
+            return Ok(());
+        };
+        let entries = ObjectFile::parse_tree(data)?;
+
+        for entry in entries {
+            let full_path = path.join(&entry.name);
+
+            if let EntryMode::Directory(_) = entry.mode {
+                std::fs::create_dir_all(&full_path)?;
+                self.checkout_tree(&entry.hash, objects, &full_path)?;
+            } else {
+                if let Some((ObjectType::Blob, blob)) = objects.get(&entry.hash) {
+                    std::fs::create_dir_all(full_path.parent().unwrap())?;
+                    println!("writing {}", full_path.display());
+                    std::fs::write(&full_path, blob)?;
+                }
+            }
+        }
+
+        Ok(())
     }
     pub fn format_blob(contents: &[u8], object_type: &str) -> Result<Vec<u8>> {
         let prefix = match object_type {
